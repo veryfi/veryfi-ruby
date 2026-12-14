@@ -61,7 +61,7 @@ module Veryfi
     private
 
     def make_request(http_verb, path, params = {})
-      url = [api_url, path].join.tap { |u| Veryfi::BearerAuth.ensure_route_allowed!(api_key, http_verb, u) }
+      url = resolve_url(http_verb, path)
       body = generate_body(http_verb, params)
       headers = generate_headers(params)
       response = attempt_request(http_verb, url, body, headers)
@@ -72,6 +72,12 @@ module Veryfi
       else
         raise Veryfi::Error.from_response(response.status, json_response)
       end
+    end
+
+    # Fails early (before sending) when the key type can't call this route.
+    def resolve_url(http_verb, path)
+      Veryfi::BearerAuth.ensure_route_allowed!(api_key, http_verb, api_version, path)
+      [api_url, path].join
     end
 
     def attempt_request(http_verb, url, body, headers)

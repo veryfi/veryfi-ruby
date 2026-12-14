@@ -134,17 +134,66 @@ RSpec.describe Veryfi::Request do
     it "raises before sending for tag.all (GET /partner/tags)" do
       expect { bearer_client.tag.all }.to raise_error(
         Veryfi::Error::UnsupportedAuth,
-        "Client-scoped (vrfk_) API keys can't call GET /api/v8/partner/tags; " \
-        "this endpoint only accepts username + API key auth."
+        "Client-scoped (vrfk_) API keys can't call GET /api/v8/partner/tags; global tags are only served on " \
+        "API v7, which only accepts username + API key auth (blocked route: GET /api/v8/partner/tags)."
       )
       expect(any_request).not_to have_been_requested
     end
 
-    it "raises before sending for tag.delete (DELETE /partner/tags/{id})" do
+    it "raises before sending for tag.delete (DELETE /partner/tags/{tag_id})" do
       expect { bearer_client.tag.delete(42) }.to raise_error(
-        Veryfi::Error::UnsupportedAuth, %r{can't call DELETE /api/v8/partner/tags/\{id\}}
+        Veryfi::Error::UnsupportedAuth,
+        %r{can't call DELETE /api/v8/partner/tags/42; .*\(blocked route: DELETE /api/v8/partner/tags/\{tag_id\}\)}
       )
       expect(any_request).not_to have_been_requested
+    end
+
+    it "blocks tag calls even with a custom base_url" do
+      local = Veryfi::Client.new(client_id: "c", client_secret: "s", api_key: "vrfk_x", base_url: "http://localhost:8000/")
+
+      expect { local.tag.all }.to raise_error(Veryfi::Error::UnsupportedAuth)
+    end
+
+    Veryfi::BearerAuth::BLOCKED_ROUTES.each_key do |route|
+      it "raises before sending for #{route}" do
+        verb, template = route.split(" ", 2)
+        version, path = template.delete_prefix("/api/").split("/", 2)
+        req = described_class.new("cid", "cs", nil, "vrfk_abc123", "https://api.veryfi.com/api/", version, 30)
+        resolved = "/#{path.gsub(/\{[^}]+\}/, '7')}/"
+        call = -> { req.public_send(verb.downcase, resolved, *(verb == "DELETE" ? [] : [{}])) }
+
+        expect(&call).to raise_error(Veryfi::Error::UnsupportedAuth, /can't call #{verb} /)
+        expect(any_request).not_to have_been_requested
+      end
+    end
+
+    it "raises with a clear message for raw requests to refused routes" do
+      expect { bearer_client.request.get("/partner/client-keys/") }.to raise_error(
+        Veryfi::Error::UnsupportedAuth, %r{can't call GET /api/v8/partner/client-keys; this endpoint only accepts}
+      )
+    end
+
+    it "refuses every route on API v7 before sending" do
+      v7 = described_class.new("cid", "cs", nil, "vrfk_abc123", "https://api.veryfi.com/api/", "v7", 30)
+
+      expect { v7.get("/partner/documents/") }.to raise_error(Veryfi::Error::UnsupportedAuth, /API v7 only accepts/)
+      expect(any_request).not_to have_been_requested
+    end
+
+    it "allows v1 routes that accept Bearer keys" do
+      v1 = described_class.new("cid", "cs", nil, "vrfk_abc123", "https://api.veryfi.com/api/", "v1", 30)
+      v1.get("/partner/settings/api-keys/verify")
+
+      expect(a_request(:get, "https://api.veryfi.com/api/v1/partner/settings/api-keys/verify")).to have_been_made
+    end
+
+    it "does not block routes opened by PLAT-9702 (tax lines, POST parse/mcp, schema, blueprints)" do
+      bearer_client.tax_line.all(1)
+      bearer_client.request.post("/partner/parse/mcp", {})
+      bearer_client.request.get("/partner/documents/schema")
+      bearer_client.request.get("/partner/blueprints")
+
+      expect(any_request).to have_been_requested.times(4)
     end
 
     it "is rescuable as a VeryfiError" do

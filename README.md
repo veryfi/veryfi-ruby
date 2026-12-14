@@ -369,11 +369,14 @@ unchanged.
 Client-scoped keys only work with API `v8` (the default): passing a `vrfk_`
 key with any other `api_version:` raises `ArgumentError` when the client is built.
 
-A few endpoints don't accept client-scoped keys at all (currently the global
-tag catalog, `client.tag.all` / `client.tag.delete`). With a `vrfk_` key those
-calls raise `Veryfi::Error::UnsupportedAuth` before any request is sent; use a
-legacy username + API key for them. Document tags (`client.document_tag`,
-`.tags` / `.add_tag` on each resource) work with both key types.
+A few endpoints don't accept client-scoped keys at all: the global tag catalog
+(`client.tag.all` / `client.tag.delete`, v7-only), client keys, TLS certificates,
+`ocr-counts`, release notifications, and every API v7 route. With a `vrfk_` key,
+calls to these (including raw `client.request.get(...)` calls) raise
+`Veryfi::Error::UnsupportedAuth` before any request is sent; the full list is
+`Veryfi::BearerAuth::BLOCKED_ROUTES`. Use a legacy username + API key for them.
+Document tags (`client.document_tag`, `.tags` / `.add_tag` on each resource) and
+tax lines work with both key types.
 
 ## Configuring the client
 
