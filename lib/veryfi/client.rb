@@ -49,9 +49,6 @@ module Veryfi
       end
     end
 
-    # The only API version that accepts client-scoped (vrfk_) keys.
-    BEARER_API_VERSION = "v8"
-
     attr_reader :request
 
     # @raise [ArgumentError] if a client-scoped (vrfk_) key is used with an
@@ -66,7 +63,7 @@ module Veryfi
       timeout: 30,
       faraday: nil
     )
-      validate_api_version!(api_key, api_version)
+      Veryfi::BearerAuth.validate_api_version!(api_key, api_version)
 
       @request = Veryfi::Request.new(
         client_id, client_secret, username, api_key,
@@ -93,17 +90,6 @@ module Veryfi
 
     def api_url
       request.api_url
-    end
-
-    private
-
-    def validate_api_version!(api_key, api_version)
-      return unless Veryfi::Request.bearer_key?(api_key)
-      return if api_version.to_s == BEARER_API_VERSION
-
-      raise ArgumentError,
-            "Client-scoped (vrfk_) API keys only work with API #{BEARER_API_VERSION} " \
-            "(got api_version: #{api_version.inspect})"
     end
   end
 end

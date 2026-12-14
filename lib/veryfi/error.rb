@@ -70,6 +70,10 @@ module Veryfi
     class ClientError < VeryfiError; end
     # 5xx — Veryfi reported an internal error. Retrying with backoff is usually safe.
     class ServerError < VeryfiError; end
+    # Raised before sending when the configured key type can't call the
+    # requested endpoint (e.g. a client-scoped `vrfk_` key on a route that
+    # only accepts username + API key auth). `#status` is `nil`.
+    class UnsupportedAuth < VeryfiError; end
 
     STATUS_MAP = {
       400 => BadRequest,

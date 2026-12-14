@@ -4,6 +4,7 @@ module Veryfi
   autoload :VERSION, "veryfi/version"
   autoload :Signature, "veryfi/signature"
   autoload :Request, "veryfi/request"
+  autoload :BearerAuth, "veryfi/bearer_auth"
   autoload :Resource, "veryfi/resource"
   autoload :Error, "veryfi/error"
   autoload :Configuration, "veryfi/configuration"

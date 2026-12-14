@@ -369,6 +369,12 @@ unchanged.
 Client-scoped keys only work with API `v8` (the default): passing a `vrfk_`
 key with any other `api_version:` raises `ArgumentError` when the client is built.
 
+A few endpoints don't accept client-scoped keys at all (currently the global
+tag catalog, `client.tag.all` / `client.tag.delete`). With a `vrfk_` key those
+calls raise `Veryfi::Error::UnsupportedAuth` before any request is sent; use a
+legacy username + API key for them. Document tags (`client.document_tag`,
+`.tags` / `.add_tag` on each resource) work with both key types.
+
 ## Configuring the client
 
 The most explicit way is to instantiate {`Veryfi::Client`} directly:
@@ -464,6 +470,7 @@ ones:
 | `429 Too Many Requests`  | `Veryfi::Error::TooManyRequests`    | Rate-limited; back off and retry            |
 | Other 4xx                | `Veryfi::Error::ClientError`        | Generic 4xx                                 |
 | Any 5xx                  | `Veryfi::Error::ServerError`        | Server-side error; retry with backoff       |
+| — (raised before sending) | `Veryfi::Error::UnsupportedAuth`   | `vrfk_` key used on an endpoint that only accepts username + API key |
 
 ```ruby
 begin

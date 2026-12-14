@@ -125,6 +125,49 @@ RSpec.describe Veryfi::Request do
     end
   end
 
+  describe "routes that don't accept client-scoped (vrfk_) keys" do
+    let(:bearer_client) do
+      Veryfi::Client.new(client_id: "cid", client_secret: "cs", api_key: "vrfk_abc123")
+    end
+    let!(:any_request) { stub_request(:any, /api\.veryfi\.com/).to_return(body: { tags: [] }.to_json) }
+
+    it "raises before sending for tag.all (GET /partner/tags)" do
+      expect { bearer_client.tag.all }.to raise_error(
+        Veryfi::Error::UnsupportedAuth,
+        "Client-scoped (vrfk_) API keys can't call GET /api/v8/partner/tags; " \
+        "this endpoint only accepts username + API key auth."
+      )
+      expect(any_request).not_to have_been_requested
+    end
+
+    it "raises before sending for tag.delete (DELETE /partner/tags/{id})" do
+      expect { bearer_client.tag.delete(42) }.to raise_error(
+        Veryfi::Error::UnsupportedAuth, %r{can't call DELETE /api/v8/partner/tags/\{id\}}
+      )
+      expect(any_request).not_to have_been_requested
+    end
+
+    it "is rescuable as a VeryfiError" do
+      expect { bearer_client.tag.all }.to raise_error(Veryfi::Error::VeryfiError)
+    end
+
+    it "still sends document tag calls" do
+      bearer_client.document_tag.all(1)
+      bearer_client.w2.tags(1)
+
+      expect(a_request(:get, "https://api.veryfi.com/api/v8/partner/documents/1/tags/")).to have_been_made
+      expect(a_request(:get, "https://api.veryfi.com/api/v8/partner/w2s/1/tags")).to have_been_made
+    end
+
+    it "does not block a legacy key" do
+      client.tag.all
+      client.tag.delete(42)
+
+      expect(a_request(:get, "https://api.veryfi.com/api/v8/partner/tags/")).to have_been_made
+      expect(a_request(:delete, "https://api.veryfi.com/api/v8/partner/tags/42")).to have_been_made
+    end
+  end
+
   context "when server responds with 400 error" do
     before do
       stub_request(:get, /\.*/).to_return(status: 400, body: '{"code": 400, "error": "Bad Request"}')
