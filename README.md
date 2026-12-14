@@ -366,6 +366,9 @@ still signed with your client secret (`X-Veryfi-Request-Signature`). Only the
 exact `vrfk_` prefix selects Bearer auth; existing legacy keys keep working
 unchanged.
 
+Client-scoped keys only work with API `v8` (the default): passing a `vrfk_`
+key with any other `api_version:` raises `ArgumentError` when the client is built.
+
 ## Configuring the client
 
 The most explicit way is to instantiate {`Veryfi::Client`} directly:

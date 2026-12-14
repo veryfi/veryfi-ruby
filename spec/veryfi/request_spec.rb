@@ -78,6 +78,40 @@ RSpec.describe Veryfi::Request do
       expect(stub).to have_been_requested
     end
 
+    it "rejects a vrfk_ key with a non-v8 API version" do
+      build = -> { Veryfi::Client.new(client_id: "cid", client_secret: "cs", api_key: "vrfk_abc123", api_version: "v7") }
+
+      expect(&build).to raise_error(ArgumentError, /Client-scoped \(vrfk_\) API keys only work with API v8/)
+    end
+
+    it "rejects a vrfk_ key with a non-v8 API version set through Veryfi.configure" do
+      Veryfi.configure do |c|
+        c.client_id = "cid"
+        c.client_secret = "cs"
+        c.api_key = "vrfk_abc123"
+        c.api_version = "v7"
+      end
+
+      expect { Veryfi.client }.to raise_error(ArgumentError, /only work with API v8/)
+    ensure
+      Veryfi.reset!
+    end
+
+    it "accepts a vrfk_ key with API v8" do
+      client = Veryfi::Client.new(client_id: "cid", client_secret: "cs", api_key: "vrfk_abc123", api_version: "v8")
+
+      expect(client.api_url).to eq("https://api.veryfi.com/api/v8")
+    end
+
+    it "still accepts a legacy key with API v7" do
+      client = Veryfi::Client.new(
+        client_id: "cid", client_secret: "cs", username: "john_doe", api_key: "123456", api_version: "v7"
+      )
+
+      expect(client.api_url).to eq("https://api.veryfi.com/api/v7")
+      expect(client.request.send(:default_headers)["Authorization"]).to eq("apikey john_doe:123456")
+    end
+
     it "can be built through Veryfi.configure without a username" do
       Veryfi.configure do |c|
         c.client_id = "cid"

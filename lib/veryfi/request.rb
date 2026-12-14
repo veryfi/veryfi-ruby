@@ -21,6 +21,12 @@ module Veryfi
     # Client-scoped API keys start with this prefix and authenticate as a Bearer token (no username).
     BEARER_KEY_PREFIX = "vrfk_"
 
+    # @param api_key [String, nil]
+    # @return [Boolean] whether the key is a client-scoped (Bearer) key
+    def self.bearer_key?(api_key)
+      api_key.to_s.start_with?(BEARER_KEY_PREFIX)
+    end
+
     def initialize(
       client_id,
       client_secret,
@@ -123,7 +129,7 @@ module Veryfi
 
     # Client-scoped keys (vrfk_ prefix) use Bearer auth; all others use the legacy apikey format.
     def authorization_header
-      return "Bearer #{api_key}" if api_key.to_s.start_with?(BEARER_KEY_PREFIX)
+      return "Bearer #{api_key}" if self.class.bearer_key?(api_key)
 
       "apikey #{username}:#{api_key}"
     end
