@@ -27,6 +27,70 @@ RSpec.describe Veryfi::Request do
     end
   end
 
+  describe "authorization header" do
+    def request_for(username:, api_key:)
+      described_class.new("cid", nil, username, api_key, "https://api.veryfi.com/api/", "v8", 30)
+    end
+
+    it "uses the legacy apikey format for standard keys" do
+      req = request_for(username: "john_doe", api_key: "123456")
+      expect(req.send(:default_headers)["Authorization"]).to eq("apikey john_doe:123456")
+    end
+
+    it "uses Bearer for client-scoped vrfk_ keys, with no username" do
+      req = request_for(username: nil, api_key: "vrfk_abc123")
+      expect(req.send(:default_headers)["Authorization"]).to eq("Bearer vrfk_abc123")
+    end
+
+    it "uses Bearer for vrfk_ keys even when a username is present" do
+      req = request_for(username: "john_doe", api_key: "vrfk_xyz")
+      expect(req.send(:default_headers)["Authorization"]).to eq("Bearer vrfk_xyz")
+    end
+
+    it "uses the legacy format when vrfk_ appears but is not the prefix" do
+      req = request_for(username: "john_doe", api_key: "xvrfk_abc123")
+      expect(req.send(:default_headers)["Authorization"]).to eq("apikey john_doe:xvrfk_abc123")
+    end
+
+    it "matches the prefix case-sensitively" do
+      req = request_for(username: "john_doe", api_key: "VRFK_abc123")
+      expect(req.send(:default_headers)["Authorization"]).to eq("apikey john_doe:VRFK_abc123")
+    end
+  end
+
+  describe "client-scoped (vrfk_) key without a username" do
+    let(:bearer_client) do
+      Veryfi::Client.new(
+        client_id: "fBvJLm1zCJ8Doxf94mMrpbrkDp8nr",
+        client_secret: "FDPXbxHTrSKPAVOJGoB0doUWhJmmbcm3ajFTwtclagdlygkp3yuIMJjirFbO1oKGC4nr",
+        api_key: "vrfk_abc123"
+      )
+    end
+
+    it "sends Bearer auth alongside Client-Id and the request signature" do
+      stub = stub_request(:get, "https://api.veryfi.com/api/v8/partner/documents/")
+             .with(headers: { "Authorization" => "Bearer vrfk_abc123", "Client-Id" => "fBvJLm1zCJ8Doxf94mMrpbrkDp8nr" })
+             .with { |req| (%w[X-Veryfi-Request-Signature X-Veryfi-Request-Timestamp] - req.headers.keys).empty? }
+             .to_return(body: [{ id: 1 }].to_json)
+
+      bearer_client.document.all
+
+      expect(stub).to have_been_requested
+    end
+
+    it "can be built through Veryfi.configure without a username" do
+      Veryfi.configure do |c|
+        c.client_id = "cid"
+        c.client_secret = "cs"
+        c.api_key = "vrfk_abc123"
+      end
+
+      expect(Veryfi.client.request.send(:default_headers)["Authorization"]).to eq("Bearer vrfk_abc123")
+    ensure
+      Veryfi.reset!
+    end
+  end
+
   context "when server responds with 400 error" do
     before do
       stub_request(:get, /\.*/).to_return(status: 400, body: '{"code": 400, "error": "Bad Request"}')

@@ -18,6 +18,9 @@ module Veryfi
 
     VERBS_WITH_BODIES = %i[post put].freeze
 
+    # Client-scoped API keys start with this prefix and authenticate as a Bearer token (no username).
+    BEARER_KEY_PREFIX = "vrfk_"
+
     def initialize(
       client_id,
       client_secret,
@@ -114,8 +117,15 @@ module Veryfi
         "Accept" => "application/json",
         "Content-Type" => "application/json",
         "Client-Id" => client_id,
-        "Authorization" => "apikey #{username}:#{api_key}"
+        "Authorization" => authorization_header
       }
+    end
+
+    # Client-scoped keys (vrfk_ prefix) use Bearer auth; all others use the legacy apikey format.
+    def authorization_header
+      return "Bearer #{api_key}" if api_key.to_s.start_with?(BEARER_KEY_PREFIX)
+
+      "apikey #{username}:#{api_key}"
     end
 
     def generate_signature(params, timestamp)
