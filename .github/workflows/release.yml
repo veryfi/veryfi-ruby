@@ -1,25 +1,35 @@
 name: Release
+
+# Publishes with RubyGems trusted publishing: RubyGems.org trusts this repo and
+# this workflow file name, so there is no API key to store. Renaming this file
+# means updating the trusted publisher on RubyGems.org.
 on:
   workflow_dispatch:
-    branches:
-      - main
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   publish:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      id-token: write # trusted publishing
+      contents: write # push the release tag
 
     steps:
-      - uses: actions/checkout@v3
-      - name: Set up Ruby
-        uses: ruby/setup-ruby@v1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ruby-version: "3.0"
+          persist-credentials: false
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          ruby-version: "3.4"
           # runs 'bundle install' and caches installed gems automatically
           bundler-cache: true
-      - name: Release Gem
-        uses: discourse/publish-rubygems-action@v2-beta
-        env:
-          RUBYGEMS_API_KEY: ${{ secrets.RUBYGEMS_API_KEY }}
-          RELEASE_COMMAND: bin/release
-          GIT_EMAIL: support@veryfi.com
-          GIT_NAME: Github Action
+      # Runs `bundle exec rake release`: builds the gem, pushes tag v<version>, publishes
+      - name: Release gem
+        uses: rubygems/release-gem@2654a0fe0dc39725c07fe84d7fe863a084f2424e # v1.5.0
