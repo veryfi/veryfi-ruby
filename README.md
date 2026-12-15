@@ -21,6 +21,7 @@
   - [Getting Started](#getting-started)
     - [Obtaining Client ID and user keys](#obtaining-client-id-and-user-keys)
     - [Ruby API Client Library](#ruby-api-client-library)
+    - [Client-scoped keys (recommended)](#client-scoped-keys-recommended)
   - [Configuring the client](#configuring-the-client)
     - [Custom Faraday configuration](#custom-faraday-configuration)
   - [Handling errors](#handling-errors)
@@ -61,8 +62,7 @@ require 'veryfi'
 veryfi_client = Veryfi::Client.new(
   client_id: 'your_client_id',
   client_secret: 'your_client_secret',
-  username: 'your_username',
-  api_key: 'your_password'
+  api_key: 'vrfk_your_client_scoped_key' # see "Client-scoped keys (recommended)"
 )
 ```
 
@@ -335,6 +335,49 @@ If you don't have an account with Veryfi, please go ahead and register here: [ht
 
 The **veryfi-ruby** gem can be used to communicate with Veryfi API. All available functionality is described [in docs](https://veryfi.github.io/veryfi-ruby/)
 
+### Client-scoped keys (recommended)
+
+The client picks the `Authorization` header from the shape of `api_key:`:
+
+| Key type | Looks like | `Authorization` header | `username:` |
+|---|---|---|---|
+| **Client-scoped (recommended)** | starts with `vrfk_` | `Bearer <api_key>` | not needed |
+| Legacy user key | anything else | `apikey <username>:<api_key>` | required |
+
+```ruby
+# Client-scoped key (recommended)
+client = Veryfi::Client.new(
+  client_id:     ENV.fetch('VERYFI_CLIENT_ID'),
+  client_secret: ENV.fetch('VERYFI_CLIENT_SECRET'),
+  api_key:       ENV.fetch('VERYFI_API_KEY') # vrfk_...
+)
+
+# Legacy user key
+client = Veryfi::Client.new(
+  client_id:     ENV.fetch('VERYFI_CLIENT_ID'),
+  client_secret: ENV.fetch('VERYFI_CLIENT_SECRET'),
+  username:      ENV.fetch('VERYFI_USERNAME'),
+  api_key:       ENV.fetch('VERYFI_API_KEY')
+)
+```
+
+With either key type the `CLIENT-ID` header is still sent, and requests are
+still signed with your client secret (`X-Veryfi-Request-Signature`). Only the
+exact `vrfk_` prefix selects Bearer auth; existing legacy keys keep working
+unchanged.
+
+Client-scoped keys only work with API `v8` (the default): passing a `vrfk_`
+key with any other `api_version:` raises `ArgumentError` when the client is built.
+
+A few endpoints don't accept client-scoped keys at all: the global tag catalog
+(`client.tag.all` / `client.tag.delete`, v7-only), client keys, TLS certificates,
+`ocr-counts`, release notifications, and every API v7 route. With a `vrfk_` key,
+calls to these (including raw `client.request.get(...)` calls) raise
+`Veryfi::Error::UnsupportedAuth` before any request is sent; the full list is
+`Veryfi::BearerAuth::BLOCKED_ROUTES`. Use a legacy username + API key for them.
+Document tags (`client.document_tag`, `.tags` / `.add_tag` on each resource) and
+tax lines work with both key types.
+
 ## Configuring the client
 
 The most explicit way is to instantiate {`Veryfi::Client`} directly:
@@ -430,6 +473,7 @@ ones:
 | `429 Too Many Requests`  | `Veryfi::Error::TooManyRequests`    | Rate-limited; back off and retry            |
 | Other 4xx                | `Veryfi::Error::ClientError`        | Generic 4xx                                 |
 | Any 5xx                  | `Veryfi::Error::ServerError`        | Server-side error; retry with backoff       |
+| — (raised before sending) | `Veryfi::Error::UnsupportedAuth`   | `vrfk_` key used on an endpoint that only accepts username + API key |
 
 ```ruby
 begin

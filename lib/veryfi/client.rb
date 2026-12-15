@@ -3,7 +3,15 @@
 module Veryfi
   # The user-facing entry point.
   #
-  # @example Basic usage
+  # @example Client-scoped key (recommended; `vrfk_` prefix, sent as Bearer, no username)
+  #   client = Veryfi::Client.new(
+  #     client_id:     ENV["VERYFI_CLIENT_ID"],
+  #     client_secret: ENV["VERYFI_CLIENT_SECRET"],
+  #     api_key:       ENV["VERYFI_API_KEY"] # vrfk_...
+  #   )
+  #   client.document.process(file_path: "./receipt.jpg")
+  #
+  # @example Legacy user key (sent as `apikey <username>:<api_key>`)
   #   client = Veryfi::Client.new(
   #     client_id:     ENV["VERYFI_CLIENT_ID"],
   #     client_secret: ENV["VERYFI_CLIENT_SECRET"],
@@ -43,16 +51,20 @@ module Veryfi
 
     attr_reader :request
 
+    # @raise [ArgumentError] if a client-scoped (vrfk_) key is used with an
+    #   API version other than v8
     def initialize(
       client_id:,
       client_secret:,
-      username:,
       api_key:,
+      username: nil,
       base_url: "https://api.veryfi.com/api/",
       api_version: "v8",
       timeout: 30,
       faraday: nil
     )
+      Veryfi::BearerAuth.validate_api_version!(api_key, api_version)
+
       @request = Veryfi::Request.new(
         client_id, client_secret, username, api_key,
         base_url, api_version, timeout, faraday
