@@ -68,6 +68,7 @@ Gem::Specification.new do |spec|
     "lib/veryfi/api/w2_split.rb",
     "lib/veryfi/api/w8.rb",
     "lib/veryfi/api/w9.rb",
+    "lib/veryfi/bearer_auth.rb",
     "lib/veryfi/client.rb",
     "lib/veryfi/configuration.rb",
     "lib/veryfi/error.rb",
