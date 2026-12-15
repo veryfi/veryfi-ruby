@@ -37,7 +37,6 @@ Gem::Specification.new do |spec|
     "bin/ci",
     "bin/console",
     "bin/quality",
-    "bin/release",
     "bin/rspec",
     "bin/rubocop",
     "bin/setup",

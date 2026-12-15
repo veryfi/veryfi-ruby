@@ -845,5 +845,7 @@ bin/setup
 1. Change version in `lib/veryfi/version.rb`
 2. Run `bundle` - this should update `Gemfile.lock`
 3. Commit changes, push to a new Github branch, and merge
-4. On Github go to `Actions` -> `Release` -> and click `Run workflow` to trigger a new release
-5. Release workflow will publish gem to [Rubygems](https://rubygems.org/gems/veryfi)
+4. On Github go to `Actions` -> `Release` -> and click `Run workflow` on `main` to trigger a new release
+5. Release workflow will push the `v<version>` tag and publish gem to [Rubygems](https://rubygems.org/gems/veryfi)
+
+Publishing uses [trusted publishing](https://guides.rubygems.org/trusted-publishing/), so no API key is needed. The trusted publisher is configured on RubyGems.org for this repository and the `release.yml` workflow. If a release fails, it is safe to run the workflow again on the same commit.
